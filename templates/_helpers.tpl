@@ -60,7 +60,7 @@ Default APP_URL from ingress host when not explicitly set.
 {{- $host := (index .Values.ingress.hosts 0).host }}
 {{- if .Values.ingress.tls }}https://{{ $host }}{{- else }}http://{{ $host }}{{- end }}
 {{- else }}
-http://{{ include "..fullname" . }}
+{{- printf "http://%s" (include "..fullname" .) -}}
 {{- end }}
 {{- end }}
 
@@ -71,7 +71,7 @@ Default MySQL host points at in-chart MySQL service when enabled.
 {{- if .Values.pterodactyl.env.db.host }}
 {{- .Values.pterodactyl.env.db.host }}
 {{- else if .Values.mysql.enabled }}
-{{ include "..fullname" . }}-mysql
+{{- printf "%s-mysql" (include "..fullname" .) -}}
 {{- else }}
 mysql
 {{- end }}
@@ -84,7 +84,7 @@ Default Redis host points at in-chart Redis service when enabled.
 {{- if .Values.pterodactyl.env.redis.host }}
 {{- .Values.pterodactyl.env.redis.host }}
 {{- else if .Values.redis.enabled }}
-{{ include "..fullname" . }}-redis
+{{- printf "%s-redis" (include "..fullname" .) -}}
 {{- else }}
 redis
 {{- end }}

@@ -11,7 +11,7 @@ stringData:
   APP_KEY: {{ .Values.pterodactyl.env.app.key | quote }}
   APP_THEME: {{ .Values.pterodactyl.env.app.theme | quote }}
   APP_TIMEZONE: {{ .Values.pterodactyl.env.app.timezone | quote }}
-  APP_URL: {{ include "..pterodactylAppUrl" . | quote }}
+  APP_URL: {{ include "..pterodactylAppUrl" . | trim | quote }}
   APP_LOCALE: {{ .Values.pterodactyl.env.app.locale | quote }}
   APP_ENVIRONMENT_ONLY: {{ .Values.pterodactyl.env.app.environment_only | quote }}
 
@@ -20,13 +20,13 @@ stringData:
   LOG_LEVEL: {{ .Values.pterodactyl.env.log.level | quote }}
 
   DB_CONNECTION: {{ .Values.pterodactyl.env.db.connection | quote }}
-  DB_HOST: {{ include "..mysqlHost" . | quote }}
+  DB_HOST: {{ include "..mysqlHost" . | trim | quote }}
   DB_PORT: {{ default (toString .Values.mysql.service.port) .Values.pterodactyl.env.db.port | quote }}
   DB_DATABASE: {{ default .Values.mysql.auth.database .Values.pterodactyl.env.db.database | quote }}
   DB_USERNAME: {{ default .Values.mysql.auth.username .Values.pterodactyl.env.db.username | quote }}
   DB_PASSWORD: {{ default .Values.mysql.auth.password .Values.pterodactyl.env.db.password | quote }}
 
-  REDIS_HOST: {{ include "..redisHost" . | quote }}
+  REDIS_HOST: {{ include "..redisHost" . | trim | quote }}
   REDIS_PASSWORD: {{ default (default "null" .Values.redis.auth.password) .Values.pterodactyl.env.redis.password | quote }}
   REDIS_PORT: {{ default (toString .Values.redis.service.port) .Values.pterodactyl.env.redis.port | quote }}
 
