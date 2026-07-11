@@ -1,0 +1,232 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "..fullname" . }}-pterodactyl-env
+  labels:
+    {{- include "..labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  APP_ENV: {{ .Values.pterodactyl.env.app.env | quote }}
+  APP_DEBUG: {{ .Values.pterodactyl.env.app.debug | quote }}
+  APP_KEY: {{ .Values.pterodactyl.env.app.key | quote }}
+  APP_THEME: {{ .Values.pterodactyl.env.app.theme | quote }}
+  APP_TIMEZONE: {{ .Values.pterodactyl.env.app.timezone | quote }}
+  APP_URL: {{ include "..pterodactylAppUrl" . | quote }}
+  APP_LOCALE: {{ .Values.pterodactyl.env.app.locale | quote }}
+  APP_ENVIRONMENT_ONLY: {{ .Values.pterodactyl.env.app.environment_only | quote }}
+
+  LOG_CHANNEL: {{ .Values.pterodactyl.env.log.channel | quote }}
+  LOG_DEPRECATIONS_CHANNEL: {{ .Values.pterodactyl.env.log.deprecations_channel | quote }}
+  LOG_LEVEL: {{ .Values.pterodactyl.env.log.level | quote }}
+
+  DB_CONNECTION: {{ .Values.pterodactyl.env.db.connection | quote }}
+  DB_HOST: {{ include "..mysqlHost" . | quote }}
+  DB_PORT: {{ default (toString .Values.mysql.service.port) .Values.pterodactyl.env.db.port | quote }}
+  DB_DATABASE: {{ default .Values.mysql.auth.database .Values.pterodactyl.env.db.database | quote }}
+  DB_USERNAME: {{ default .Values.mysql.auth.username .Values.pterodactyl.env.db.username | quote }}
+  DB_PASSWORD: {{ default .Values.mysql.auth.password .Values.pterodactyl.env.db.password | quote }}
+
+  REDIS_HOST: {{ include "..redisHost" . | quote }}
+  REDIS_PASSWORD: {{ default (default "null" .Values.redis.auth.password) .Values.pterodactyl.env.redis.password | quote }}
+  REDIS_PORT: {{ default (toString .Values.redis.service.port) .Values.pterodactyl.env.redis.port | quote }}
+
+  CACHE_DRIVER: {{ .Values.pterodactyl.env.cache.driver | quote }}
+  QUEUE_CONNECTION: {{ .Values.pterodactyl.env.queue.connection | quote }}
+  SESSION_DRIVER: {{ .Values.pterodactyl.env.session.driver | quote }}
+
+  HASHIDS_SALT: {{ .Values.pterodactyl.env.hashids.salt | quote }}
+  HASHIDS_LENGTH: {{ .Values.pterodactyl.env.hashids.length | quote }}
+
+  MAIL_DRIVER: {{ .Values.pterodactyl.env.mail.driver | quote }}
+  MAIL_MAILER: {{ .Values.pterodactyl.env.mail.mailer | quote }}
+  MAIL_HOST: {{ .Values.pterodactyl.env.mail.host | quote }}
+  MAIL_PORT: {{ .Values.pterodactyl.env.mail.port | quote }}
+  MAIL_USERNAME: {{ .Values.pterodactyl.env.mail.username | quote }}
+  MAIL_PASSWORD: {{ .Values.pterodactyl.env.mail.password | quote }}
+  MAIL_ENCRYPTION: {{ .Values.pterodactyl.env.mail.encryption | quote }}
+  MAIL_FROM_ADDRESS: {{ .Values.pterodactyl.env.mail.from_address | quote }}
+  MAIL_FROM_NAME: {{ .Values.pterodactyl.env.mail.from_name | quote }}
+  MAIL_EHLO_DOMAIN: {{ .Values.pterodactyl.env.mail.ehlo_domain | quote }}
+
+  APP_SERVICE_AUTHOR: {{ .Values.pterodactyl.env.service.author | quote }}
+  PTERODACTYL_TELEMETRY_ENABLED: {{ .Values.pterodactyl.env.telemetry.enabled | quote }}
+  SESSION_SECURE_COOKIE: {{ .Values.pterodactyl.env.session.secure_cookie | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "..fullname" . }}
+  labels:
+    {{- include "..labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "..selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "..labels" . | nindent 8 }}
+        app.kubernetes.io/component: web
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: pterodactyl-migrate
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - php artisan migrate --seed --force
+          envFrom:
+            - secretRef:
+                name: {{ include "..fullname" . }}-pterodactyl-env
+      containers:
+        - name: {{ .Chart.Name }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ include "..fullname" . }}-pterodactyl-env
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          {{- with .Values.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "..fullname" . }}
+  labels:
+    {{- include "..labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "..selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+{{- if .Values.worker.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "..fullname" . }}-worker
+  labels:
+    {{- include "..labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "..selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "..labels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: worker
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - {{ .Values.worker.command | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ include "..fullname" . }}-pterodactyl-env
+          {{- with .Values.worker.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
